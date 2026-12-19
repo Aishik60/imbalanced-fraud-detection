@@ -216,6 +216,9 @@ data/
 results/predictions/
 results/raw/
 results/cache/
+# Quick and smoke runs are for trying things out, not for the record
+results/quick/
+results/smoke/
 *.pt
 *.pth
 *.npy

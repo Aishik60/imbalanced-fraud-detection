@@ -206,7 +206,7 @@ def run(
     for part, fit_idx, eval_idx in parts:
         set_seed(cfg.seed)
         scaler = StandardScaler().fit(ds.X[fit_idx])
-        # float32 halves the cost of the nearest-neighbour samplers; trees use float32 internally anyway
+        # float32: less memory and slightly faster nearest-neighbour samplers; trees use float32 internally anyway
         X_fit = scaler.transform(ds.X[fit_idx]).astype(np.float32)
         X_eval = scaler.transform(ds.X[eval_idx]).astype(np.float32)
         y_fit = ds.y[fit_idx]

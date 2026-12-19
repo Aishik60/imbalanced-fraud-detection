@@ -1,4 +1,4 @@
-# Minutes-long run on a 30k-row stratified sample: a fast way to try changes.
+# About a minute on a 30k-row stratified sample: a fast way to try changes.
 data:
   max_rows: 30000
 cv:

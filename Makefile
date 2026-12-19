@@ -30,7 +30,7 @@ temporal:  ## Random vs temporal split experiment
 analyze:  ## Figures and tables from saved results
 	fraudbench analyze -c $(CONFIG)
 
-quick:  ## A few minutes on a 30k-row sample
+quick:  ## About a minute on a 30k-row sample
 	fraudbench all -c configs/quick.yaml
 
 smoke:  ## Seconds, on synthetic data

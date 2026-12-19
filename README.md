@@ -44,9 +44,9 @@ PyTorch MLP**, for 60 methods in total.
 ## Results
 
 <!-- RESULTS:START -->
-> **Status:** the benchmark code is complete and tested (64 tests, plus a full-scale rehearsal on synthetic data).
+> **Status:** the benchmark code is complete and tested (64 tests, plus timed runs on full-size synthetic data).
 > The results on the real dataset come from one run of [`notebooks/run_on_kaggle.ipynb`](notebooks/run_on_kaggle.ipynb)
-> (free Kaggle CPUs, about 2 hours) or `make benchmark` locally. That run writes
+> (free Kaggle CPUs, about 2–3 hours) or `make benchmark` locally. That run writes
 > [`reports/REPORT.md`](reports/REPORT.md) and fills this section automatically.
 <!-- RESULTS:END -->
 
@@ -84,19 +84,20 @@ cd imbalanced-fraud-detection
 make install-cpu        # or: pip install -e ".[dev]"
 
 make data               # downloads creditcard.csv (~150 MB) into data/
-make quick              # ~5 min: 30k-row sample, 7 strategies, 2 models
-make benchmark          # full run: ~3 h on a 2-core laptop, resumable (re-run continues where it stopped)
+make quick              # ~1 min: 30k-row sample, 7 strategies, 2 models
+make benchmark          # full run: ~3 h and ~2 GB RAM on a 2-core laptop; resumable (re-run continues where it stopped)
 fraudbench report       # writes reports/REPORT.md and refreshes this README's results section
 ```
 
 **No local resources?** Use [`notebooks/run_on_kaggle.ipynb`](notebooks/run_on_kaggle.ipynb). Kaggle already hosts
 the dataset and provides free CPUs, and the notebook bundles every result into one small zip.
+
 **Just checking it works?** `make smoke` runs everything on synthetic data in about 30 seconds.
 
 Any setting can be overridden from the command line:
 
 ```bash
-fraudbench run -e main --set cv.n_splits=3 benchmark.models=[logreg,xgboost] model_params.xgboost.n_estimators=800
+fraudbench run -e main --set cv.n_splits=3 "benchmark.models=[logreg,xgboost]" model_params.xgboost.n_estimators=800
 ```
 
 ## Project structure
@@ -131,7 +132,7 @@ fraudbench run -e main --set cv.n_splits=3 benchmark.models=[logreg,xgboost] mod
 | Same hyper-parameters for every strategy | The question is what the strategy adds. Tuning each combination separately would mix the strategy's effect with the tuning's. |
 | Cost-based evaluation | The business cares about money: a missed EUR 2,000 fraud is not the same as a missed EUR 1 fraud. |
 | Cache resampled data per fold | Nearest-neighbour cleaners take minutes on 180k rows; computing them once per fold for all 4 models cuts the run time several-fold. |
-| float32 features, 100-tree random forest | Measured on a full-size rehearsal: roughly halves nearest-neighbour cost and cuts forest training about 5×. |
+| 100-tree random forest on 50% bootstrap samples | Measured on a full-size rehearsal: forest training about 5× faster (160 s → 30 s per fit), the forest having been three-quarters of the run time. |
 
 ## Limitations and future work
 

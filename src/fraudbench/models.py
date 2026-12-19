@@ -59,8 +59,8 @@ def make_model(
             class_weight="balanced" if weighted else None, random_state=seed, **p
         )
     if name == "random_forest":
-        # 100 trees on 50% bootstrap samples: about 4x cheaper than 200 full-sample trees on
-        # 200k-450k rows (random forest dominated the benchmark's run time).
+        # 100 trees on 50% bootstrap samples: about 5x faster than 200 full-sample trees on
+        # 200k-450k rows in a full-size rehearsal (random forest dominated the run time).
         p = _params(
             {
                 "n_estimators": 100,

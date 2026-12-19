@@ -57,6 +57,9 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     cfg = load_config(args.config, args.overrides)
+    import matplotlib
+
+    matplotlib.use("Agg")  # figures go to files only; no GUI windows from the CLI
     from . import experiments as E
     from .data import download, make_synthetic
 

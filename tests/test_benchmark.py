@@ -123,3 +123,11 @@ def test_report_numbers_match_results(tiny_cfg, tmp_path):
     text = readme.read_text()
     assert "PLACEHOLDER_BLOCK" not in text and text.startswith("intro") and text.endswith("outro\n")
     assert best["label"] in text
+
+    # A run whose report lives elsewhere (quick, smoke) must leave the README alone.
+    other = tmp_path / "elsewhere"
+    other.mkdir()
+    other_readme = other / "README.md"
+    other_readme.write_text("<!-- RESULTS:START -->\nKEEP_ME\n<!-- RESULTS:END -->\n")
+    write_report(tiny_cfg, other_readme)
+    assert "KEEP_ME" in other_readme.read_text()

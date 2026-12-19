@@ -6,9 +6,8 @@ from __future__ import annotations
 from collections.abc import Sequence
 from pathlib import Path
 
-import matplotlib
-
-matplotlib.use("Agg")
+# No matplotlib.use() here: the CLI selects the file-only Agg backend itself, and
+# notebooks keep their inline backend so figures drawn with path=None are shown.
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
@@ -220,7 +219,8 @@ def pr_curves(
     ax.set_xlabel("recall (share of frauds caught)")
     ax.set_ylabel("precision (share of alerts that are fraud)")
     ax.set_title(title)
-    ax.legend(loc="lower left", fontsize=8)
+    # Below the axes: any spot inside the plot hides part of some curve.
+    ax.legend(loc="upper left", bbox_to_anchor=(0, -0.13), fontsize=8, frameon=False)
     return save(fig, path)
 
 
@@ -315,23 +315,80 @@ def lines(
 
 
 def reliability(
-    curves: dict[str, tuple[np.ndarray, np.ndarray]], title: str, path=None, n_bins: int = 10
+    curves: dict[str, tuple[np.ndarray, np.ndarray]],
+    title: str,
+    path=None,
+    n_bins: int = 12,
+    floor: float = 1e-4,
+    min_count: int = 20,
 ):
-    from sklearn.calibration import calibration_curve
+    """Reliability diagram on log-log axes.
 
+    With 0.2% fraud, linear axes and quantile bins put every bin's observed rate below
+    about 2%, so all curves collapse into one corner. Log-spaced bins of the predicted
+    probability on log axes show both the bulk (P around 1e-4) and the high-risk tail.
+    Bins with fewer than ``min_count`` rows are skipped; bins with no fraud at all are
+    drawn as hollow markers on the bottom edge.
+    """
     style()
-    fig, ax = plt.subplots(figsize=(5.2, 5.0))
-    ax.plot([0, 1], [0, 1], color=INK_2, linewidth=1, linestyle="--")
-    ax.text(0.62, 0.56, "perfectly calibrated", rotation=45, fontsize=8, color=INK_2)
+    fig, ax = plt.subplots(figsize=(5.6, 5.2))
+    bottom = floor / 2
+    ax.plot(
+        [floor, 1],
+        [floor, 1],
+        color=INK_2,
+        linewidth=1,
+        linestyle="--",
+        label="perfectly calibrated",
+    )
+    edges = np.geomspace(floor, 1, n_bins + 1)
+    any_zero = False
     for (label, (y, p)), color in zip(curves.items(), SERIES):
-        frac, mean = calibration_curve(y, np.clip(p, 0, 1), n_bins=n_bins, strategy="quantile")
-        ax.plot(mean, frac, color=color, marker="o", markersize=5, label=label)
-    ax.set_xlim(0, 1)
-    ax.set_ylim(0, 1)
-    ax.set_xlabel("predicted P(fraud)")
-    ax.set_ylabel("observed fraud rate")
+        y = np.asarray(y)
+        p = np.clip(np.asarray(p, dtype=float), floor, 1.0)  # below the floor -> first bin
+        idx = np.clip(np.searchsorted(edges, p, side="right") - 1, 0, n_bins - 1)
+        xs, ys, zeros = [], [], []
+        for b in range(n_bins):
+            m = idx == b
+            if m.sum() < min_count:
+                continue
+            rate, mean_p = y[m].mean(), p[m].mean()
+            if rate > 0:
+                xs.append(mean_p)
+                ys.append(rate)
+            else:
+                zeros.append(mean_p)
+        ax.plot(xs, ys, color=color, marker="o", markersize=5, linewidth=2, label=label)
+        if zeros:
+            any_zero = True
+            ax.scatter(
+                zeros,
+                [bottom * 1.25] * len(zeros),
+                s=28,
+                facecolors="white",
+                edgecolors=color,
+                linewidths=1.5,
+                zorder=3,
+            )
+    ax.set_xscale("log")
+    ax.set_yscale("log")
+    ax.set_xlim(floor, 1)
+    ax.set_ylim(bottom, 1)
+    ax.set_aspect("equal")
+    ax.set_xlabel("predicted P(fraud) (log scale)")
+    ax.set_ylabel("observed fraud rate (log scale)")
     ax.set_title(title)
     ax.legend(fontsize=8, loc="upper left")
+    if any_zero:
+        ax.text(
+            0.99,
+            0.02,
+            "hollow: bins with no fraud",
+            transform=ax.transAxes,
+            ha="right",
+            fontsize=7.5,
+            color=INK_2,
+        )
     return save(fig, path)
 
 
@@ -366,18 +423,59 @@ def scatter_labeled(
 ):
     style()
     fig, ax = plt.subplots(figsize=(6.8, 4.4))
+    x, y, labels = np.asarray(x, dtype=float), np.asarray(y, dtype=float), list(labels)
     ax.scatter(x, y, s=30, color=SERIES[0], alpha=0.85, edgecolor="white", linewidth=0.8)
-    for xi, yi, lab in zip(x, y, labels):
-        if annotate is None or lab in annotate:
-            ax.annotate(
-                lab, (xi, yi), xytext=(5, 3), textcoords="offset points", fontsize=7.5, color=INK_2
-            )
     if logx:
         ax.set_xscale("log")
     ax.set_xlabel(xlabel)
     ax.set_ylabel(ylabel)
     ax.set_title(title)
+    _place_labels(fig, ax, x, y, labels, annotate)
     return save(fig, path)
+
+
+def _place_labels(fig, ax, x, y, labels, annotate=None) -> None:
+    """Label points, trying a few offsets per label to avoid overlapping other labels
+    and points (greedy; falls back to the least crowded position)."""
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    pts = ax.transData.transform(np.column_stack([x, y]))
+    candidates = [
+        (5, 3, "left"),
+        (5, -11, "left"),
+        (-5, 3, "right"),
+        (-5, -11, "right"),
+        (0, 8, "center"),
+        (0, -16, "center"),
+    ]
+    placed = []
+    for xi, yi, (px, py), lab in zip(x, y, pts, labels):
+        if annotate is not None and lab not in annotate:
+            continue
+        best, best_score = None, None
+        for dx, dy, ha in candidates:
+            t = ax.annotate(
+                lab,
+                (xi, yi),
+                xytext=(dx, dy),
+                textcoords="offset points",
+                fontsize=7.5,
+                color=INK_2,
+                ha=ha,
+            )
+            bb = t.get_window_extent(renderer).expanded(1.04, 1.15)
+            score = sum(bb.overlaps(o) for o in placed) + sum(
+                bb.contains(qx, qy) for qx, qy in pts if (qx, qy) != (px, py)
+            )
+            if best is None or score < best_score:
+                if best is not None:
+                    best.remove()
+                best, best_score, best_bb = t, score, bb
+            else:
+                t.remove()
+            if score == 0:
+                break
+        placed.append(best_bb)
 
 
 def resampling_demo(path=None, seed: int = 0):

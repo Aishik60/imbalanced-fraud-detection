@@ -36,7 +36,13 @@ def _row(summary: pd.DataFrame, method: str) -> pd.Series | None:
 def _md_table(df: pd.DataFrame, fmt: dict[str, str] | None = None) -> str:
     fmt = fmt or {}
     head = "| " + " | ".join(df.columns) + " |"
-    sep = "|" + "|".join("---" if df[c].dtype == object else "---:" for c in df.columns) + "|"
+    # Text columns left-aligned, numbers right-aligned. (A dtype == object test misses
+    # pandas' string dtype, which pandas 3 uses for text by default.)
+    sep = (
+        "|"
+        + "|".join("---:" if pd.api.types.is_numeric_dtype(df[c]) else "---" for c in df.columns)
+        + "|"
+    )
     lines = [head, sep]
     for _, r in df.iterrows():
         cells = []
@@ -490,11 +496,19 @@ def readme_block(cfg: Config) -> str:
 
 
 def write_report(cfg: Config, readme: str | Path = "README.md") -> Path:
+    """Write ``REPORT.md``; fill the README's results block only for the main run.
+
+    The README links to ``reports/REPORT.md`` and ``reports/figures/``, so only a run
+    that writes its report there may update it. Quick and smoke runs write their
+    reports elsewhere (``results/quick/reports``, ``results/smoke/reports``) and leave
+    the README alone.
+    """
     path = cfg.reports / "REPORT.md"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(build_report(cfg))
     readme = Path(readme)
-    if readme.exists():
+    owns_readme = cfg.reports.resolve() == (readme.parent / "reports").resolve()
+    if owns_readme and readme.exists():
         text = readme.read_text()
         pat = re.compile(r"(<!-- RESULTS:START -->\n).*?(\n<!-- RESULTS:END -->)", re.S)
         if pat.search(text):
