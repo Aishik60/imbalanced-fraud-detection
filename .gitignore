@@ -205,3 +205,21 @@ cython_debug/
 marimo/_static/
 marimo/_lsp/
 __marimo__/
+
+# ---------------------------------------------------------------------------
+# Project-specific
+# ---------------------------------------------------------------------------
+# The dataset is downloaded locally (fraudbench download), never committed
+data/
+# Large intermediate outputs (per-fold predictions, caches); summary CSVs and
+# figures under results/ and reports/ ARE committed
+results/predictions/
+results/raw/
+results/cache/
+*.pt
+*.pth
+*.npy
+*.npz
+# Kaggle API credentials
+kaggle.json
+.kaggle/
