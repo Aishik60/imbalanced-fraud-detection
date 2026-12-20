@@ -1,0 +1,25 @@
+# Seconds-long end-to-end run on synthetic data (CI).
+#   fraudbench synthetic -c configs/smoke_test.yaml && fraudbench all -c configs/smoke_test.yaml
+data:
+  path: data/synthetic_creditcard.csv
+cv:
+  n_splits: 3
+benchmark:
+  strategies: [none, class_weight, smote, random_under, tomek]
+  models: [logreg, xgboost, mlp]
+  ensembles: [balanced_rf]
+  special: [focal_mlp, isolation_forest, autoencoder_anomaly, v1_dae_pipeline]
+experiments:
+  ratio_grid: [0.1, 1.0]
+  ratio_strategies: [smote]
+  ratio_models: [logreg]
+  temporal_methods: [none+xgboost, smote+logreg, isolation_forest]
+model_params:
+  xgboost: {n_estimators: 50}
+  mlp: {max_epochs: 3}
+  focal_mlp: {max_epochs: 3}
+  autoencoder_anomaly: {max_epochs: 3}
+  v1_dae_pipeline: {epochs: 2}
+  balanced_rf: {n_estimators: 50}
+output_dir: results/smoke
+reports_dir: results/smoke/reports

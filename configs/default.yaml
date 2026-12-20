@@ -1,0 +1,36 @@
+# Full benchmark on the real dataset (284,807 transactions).
+data:
+  path: data/creditcard.csv
+  drop_duplicates: true
+  test_size: 0.2
+  split: stratified
+  max_rows: null
+
+cv:
+  n_splits: 5
+
+cost:
+  admin_cost: 5.0          # EUR to investigate one alert; a missed fraud costs its Amount
+
+benchmark:
+  strategies: [none, class_weight, random_over, smote, borderline_smote, adasyn,
+               random_under, near_miss, tomek, enn, one_sided_selection, smote_tomek, smote_enn]
+  models: [logreg, random_forest, xgboost, mlp]
+  ensembles: [balanced_rf, easy_ensemble, rusboost, balanced_bagging]
+  special: [focal_mlp, isolation_forest, autoencoder_anomaly, v1_dae_pipeline]
+  sampling_ratio: 1.0
+  threshold_objective: f1
+  recall_targets: [0.8, 0.9]
+
+experiments:
+  ratio_grid: [0.01, 0.05, 0.1, 0.25, 0.5, 1.0]
+  ratio_strategies: [smote, random_under]
+  ratio_models: [logreg, xgboost]
+  temporal_methods: [none+xgboost, class_weight+xgboost, smote+xgboost, random_under+xgboost,
+                     none+logreg, smote+logreg, balanced_rf, isolation_forest]
+
+model_params: {}
+output_dir: results
+reports_dir: reports
+seed: 42
+n_jobs: -1

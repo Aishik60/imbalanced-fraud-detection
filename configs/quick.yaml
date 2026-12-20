@@ -1,0 +1,19 @@
+# About a minute on a 30k-row stratified sample: a fast way to try changes.
+data:
+  max_rows: 30000
+cv:
+  n_splits: 3
+benchmark:
+  strategies: [none, class_weight, smote, adasyn, random_under, tomek, smote_tomek]
+  models: [logreg, xgboost]
+  ensembles: [balanced_rf]
+  special: [isolation_forest]
+experiments:
+  ratio_grid: [0.1, 1.0]
+  ratio_strategies: [smote]
+  ratio_models: [logreg]
+  temporal_methods: [none+xgboost, smote+xgboost]
+model_params:
+  xgboost: {n_estimators: 150}
+output_dir: results/quick
+reports_dir: results/quick/reports
